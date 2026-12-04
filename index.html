@@ -241,6 +241,7 @@ h2.sec{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:23
 .vaxis{display:flex;gap:4px;margin-top:6px}
 .vaxis span{flex:1;text-align:center;font-size:9.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;min-width:0;overflow:hidden}
 .vaxis span.now{color:var(--ink);font-weight:700}
+@media (max-width:345px){.vaxis{gap:2px}.vaxis span{font-size:8px;letter-spacing:0}.vchart{gap:2px}}
 .gridline{position:absolute;left:0;right:0;border-top:1px solid var(--grid);pointer-events:none}
 
 .movs{display:flex;flex-direction:column}
@@ -420,6 +421,28 @@ details.set>.body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:
 .hist .hr em.gain{color:var(--good-ink)} .hist .hr em.loss{color:var(--crit-ink)}
 .hist .hr span{align-self:start}
 .hist .hr.now{background:var(--surface-2);border-radius:8px}
+/* mes a mes · por gasto: de dónde a dónde fue, y cada mes con su cambio */
+.evsel{margin-bottom:14px}
+.evcmp{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:4px 10px;padding-top:12px;border-top:1px solid var(--line)}
+.evcmp>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.evcmp>div:last-of-type{align-items:flex-end;text-align:right}
+.evcmp .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+.evcmp .v{font-size:18px;font-weight:700;white-space:nowrap}
+.evcmp .fl{color:var(--ink-3);font-size:17px;line-height:1;padding-bottom:3px}
+.evcmp .evd{grid-column:1/-1;margin:8px 0 0;font-size:13.5px;font-weight:700;line-height:1.4}
+.evcmp .evd small{font-size:12px;font-weight:500;color:var(--ink-2)}
+@media (max-width:380px){.evcmp .v{font-size:16px}}
+.evlist{display:flex;flex-direction:column}
+.evrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line)}
+.evrow:last-child{border-bottom:none}
+.evrow.now{background:var(--surface-2);border-radius:8px}
+.evrow .m{font-weight:600;font-size:14px;white-space:nowrap}
+.evrow .m small{font-size:12px;font-weight:500;color:var(--ink-3);margin-left:5px}
+.evrow .r{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:1px;flex:none}
+.evrow .r b{font-size:15px;font-weight:700;white-space:nowrap}
+.evrow .r b.nada{color:var(--ink-3);font-weight:500}
+.evrow .r small{font-size:11.5px;font-weight:600;color:var(--ink-3);white-space:nowrap}
+.evrow .r small.gain{color:var(--good-ink)} .evrow .r small.loss{color:var(--crit-ink)}
 /* cambios vs el mes anterior */
 .cbtotal{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px;font-weight:600}
 .cbtotal b{font-size:18px;font-weight:700;white-space:nowrap}
@@ -520,7 +543,7 @@ details.set>.body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:
 </style>
 </head>
 <body>
-<!-- build 20261106-092414 -->
+<!-- build 20261204-100841 -->
 
 <div id="shell">
   <header id="topbar">
@@ -590,7 +613,7 @@ function guardarTema(t){ try{ localStorage.setItem("bp_tema",t); }catch(e){} apl
 aplicarTema(temaGuardado());
 
 /* sello de la versión publicada: el script de armado reemplaza __BUILD__ por la fecha y hora */
-const BUILD="20261106-092414";
+const BUILD="20261204-100841";
 function versionApp(){
   const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(BUILD);
   return m?`${Number(m[3])} ${MESES_CORTO[Number(m[2])-1]} ${m[1]} · ${m[4]}:${m[5]}`:"de prueba";
@@ -1617,7 +1640,7 @@ const App={
     };
     ICON.historial='<path d="M4 18l5-6 4 3 7-9M4 20h16"/>';
     /* Ajustes no va en la barra: se abre con la personita de arriba a la derecha */
-    const L={cargar:"Cargar",resumen:"Resumen",historial:"Mes a mes",ahorro:"Ahorro"};
+    const L={cargar:"Cargar",resumen:"Resumen",ahorro:"Ahorro",historial:"Mes a mes"};
     $("#tabs").innerHTML=Object.keys(L).map(k=>
       `<button class="t" role="tab" data-tab="${k}" aria-selected="${k===this.tab}">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg></span>${L[k]}</button>`).join("");
@@ -2173,11 +2196,93 @@ const App={
 
   /* ------------------------------------------------- MES A MES (pestaña) */
   vistaHistorial(){
-    const s=this.subHist==="movs"?"movs":"meses";
+    const s=this.subHist==="movs"||this.subHist==="gasto"?this.subHist:"meses";
     return `<div class="segs" role="tablist">
         <button role="tab" data-subhist="meses" aria-selected="${s==="meses"}">Mes a mes</button>
+        <button role="tab" data-subhist="gasto" aria-selected="${s==="gasto"}">Por gasto</button>
         <button role="tab" data-subhist="movs" aria-selected="${s==="movs"}">Movimientos</button>
-      </div>`+(s==="movs"?this.bloqueMovimientos(false):this.panelHistorial(this.mes));
+      </div>`+(s==="movs"?this.bloqueMovimientos(false):s==="gasto"?this.panelPorGasto(this.mes):this.panelHistorial(this.mes));
+  },
+
+  /* ------------------------------------------ MES A MES · por gasto */
+  /* qué se puede seguir: cada categoría (entera) y cada subcategoría. Valor "c|id" o "s|id|nombre" */
+  opcionesGasto(){
+    const out=[];
+    for(const c of store.config.cats){
+      const subs=c.subs||[];
+      if(subs.length){
+        out.push({v:"c|"+c.id,n:c.nombre+" (todo)",cat:c,sub:null,todo:true});
+        subs.forEach(s=>out.push({v:"s|"+c.id+"|"+s,n:s,cat:c,sub:s}));
+      }else out.push({v:"c|"+c.id,n:c.nombre,cat:c,sub:null});
+    }
+    return out;
+  },
+  /* lo que se pagó ese mes de la categoría o subcategoría elegida */
+  montoDeGasto(k,op){
+    const m=store.mes(k); if(!m) return 0;
+    const sub=op.sub==null?null:norm(op.sub);
+    return m.gastos.reduce((s,g)=>g.cat===op.cat.id&&(sub===null||norm((g.concepto||"").trim()||"Sin detalle")===sub)?s+(Number(g.monto)||0):s,0);
+  },
+  panelPorGasto(key){
+    const ops=this.opcionesGasto();
+    if(!ops.length) return `<section class="card"><div class="empty"><b>Todavía no hay categorías</b>Crealas desde Resumen → Tus categorías.</div></section>`;
+    const meses=calc.serie(key,12,k=>k), hoy=mesKey(new Date());
+    let elegido=this.gastoEvo;
+    if(elegido===undefined){ try{ elegido=localStorage.getItem("bp_gasto_evo"); }catch(e){} }
+    let op=ops.find(o=>o.v===elegido);
+    if(!op){ /* de entrada, el gasto más grande del último año */
+      let mejor=-1;
+      for(const o of ops){ if(o.todo) continue; const t=meses.reduce((s,x)=>s+this.montoDeGasto(x.key,o),0); if(t>mejor){ mejor=t; op=o; } }
+      op=op||ops[0];
+    }
+    /* un mes "terminó" para este gasto si ya pasó o si lo cerraste (ya no se paga más ahí) */
+    const cerrado=k=>{ const c=calc.porCategoria(k)[op.cat.id]; if(!c) return false;
+      if(op.sub==null) return !!(c.cerrada||c.todasCerradas);
+      const x=(c.lista||[]).find(x=>norm(x.nombre)===norm(op.sub)); return !!(x&&x.cerrada); };
+    const filas=meses.map(s=>{ const m=store.mes(s.key);
+      return {key:s.key,mes:s.mes,v:this.montoDeGasto(s.key,op),
+        hay:!!(m&&(m.gastos.length||m.ingresos.length||m.inversiones.length)),fin:s.key<hoy||cerrado(s.key)}; });
+    const color=colorDe(op.cat.color), nom=esc(op.todo?op.cat.nombre:op.n);
+    const opt=o=>`<option value="${esc(o.v)}" ${o.v===op.v?"selected":""}>${esc(o.n)}</option>`;
+    const select=store.config.cats.map(c=>{ const os=ops.filter(o=>o.cat.id===c.id);
+      return c.subs&&c.subs.length?`<optgroup label="${esc(c.nombre)}">${os.map(opt).join("")}</optgroup>`:os.map(opt).join(""); }).join("");
+    let h=`<section class="card">
+      <label class="f evsel" for="selGastoEvo">Elegí un gasto<select id="selGastoEvo">${select}</select></label>`;
+    const conPago=filas.filter(f=>f.v>0);
+    if(!conPago.length) return h+`<p class="hint" style="margin:0">No hay pagos de <b>${nom}</b> en los últimos 12 meses.</p></section>`;
+
+    /* de dónde a dónde fue: primer y último mes terminado con pagos */
+    const ok=filas.filter(f=>f.fin&&f.v>0), etiq=f=>MESES_CORTO[f.mes-1]+" "+f.key.slice(0,4);
+    if(ok.length>=2){
+      const a=ok[0], b=ok[ok.length-1], d=b.v-a.v, ym=k=>{ const[y,m]=k.split("-").map(Number); return y*12+m; }, dist=ym(b.key)-ym(a.key);
+      const txt=Math.abs(d)<1?`<p class="evd">= Se mantuvo igual <small>en ${dist} mes${dist===1?"":"es"}</small></p>`
+        :`<p class="evd ${d>0?"loss":"gain"}">${d>0?"▲ Subió":"▼ Bajó"} ${pct(Math.abs(d)/a.v*100)} <small>· ${money(Math.abs(d))} ${d>0?"más":"menos"} en ${dist} mes${dist===1?"":"es"}</small></p>`;
+      h+=`<div class="evcmp"><div><span class="k">${etiq(a)}</span><b class="v num">${money(a.v)}</b></div>
+        <span class="fl" aria-hidden="true">→</span>
+        <div><span class="k">${etiq(b)}</span><b class="v num">${money(b.v)}</b></div>${txt}</div>`;
+    }else h+=`<p class="hint" style="margin:0 0 4px">Cuando tengas dos meses terminados con pagos, acá vas a ver cuánto cambió.</p>`;
+
+    h+=`<div class="sechead" style="margin:18px 0 6px"><h2 class="sec">${nom} por mes</h2><span class="eyebrow">últimos 12</span></div>
+      ${this.barrasVerticales(filas.map(f=>({key:f.key,mes:f.mes,valor:f.v})),key,color)}`;
+    const prom=(ok.length?ok:conPago), media=prom.reduce((s,f)=>s+f.v,0)/prom.length;
+    h+=`<div class="kpis">
+        <div><span class="k">Promedio por mes</span><span class="num">${money(media)}</span><span class="s">${prom.length} mes${prom.length===1?"":"es"} con pagos</span></div>
+        <div><span class="k">Total en 12 meses</span><span class="num">${money(filas.reduce((s,f)=>s+f.v,0))}</span></div>
+      </div></section>`;
+
+    /* cuánto se pagó cada mes y cuánto cambió contra el anterior */
+    const vis=filas.filter(f=>f.hay||f.v>0).reverse();
+    h+=`<section class="card"><div class="sechead"><h2 class="sec">Cada mes</h2><span class="eyebrow">${vis.length} mes${vis.length===1?"":"es"}</span></div>
+      <div class="evlist">${vis.map(f=>{
+        const pv=this.montoDeGasto(keyMas(f.key,-1),op), d=f.v-pv;
+        const nota=!f.fin?`<small>${f.key===hoy?"en curso":"a futuro"}</small>`
+          :f.v>0&&pv>0?(Math.abs(d)<1?`<small>sin cambio</small>`
+            :`<small class="${d>0?"loss":"gain"}">${d>0?"▲":"▼"} ${pct(Math.abs(d)/pv*100)} · ${d>0?"+":"−"}${money(Math.abs(d))}</small>`)
+          :f.v>0?"":`<small>sin pagos</small>`;
+        return `<div class="evrow ${f.key===key?"now":""}"><span class="m">${MESES[f.mes-1]}<small>${f.key.slice(0,4)}</small></span>
+          <span class="r"><b class="num ${f.v>0?"":"nada"}">${f.v>0?money(f.v):"—"}</b>${nota}</span></div>`; }).join("")}</div>
+      <p class="hint" style="margin:10px 0 0">La flechita compara con el mes anterior. El mes en curso no se compara hasta que termine o lo cierres.</p></section>`;
+    return h;
   },
 
   panelEgresos(key){
@@ -3357,6 +3462,7 @@ const App={
     const bf=$("#btnFuentes"); if(bf) bf.onclick=()=>this.gestionFuentes();
     v.querySelectorAll("[data-hs]").forEach(b=>b.onclick=()=>{this.serieHist=b.dataset.hs;this.render();});
     v.querySelectorAll("[data-subhist]").forEach(b=>b.onclick=()=>{this.subHist=b.dataset.subhist;this.render();});
+    const sge=$("#selGastoEvo"); if(sge) sge.onchange=()=>{ this.gastoEvo=sge.value; try{ localStorage.setItem("bp_gasto_evo",sge.value); }catch(e){} this.render(); };
     /* cambia en el momento, sin redibujar (así la sección queda abierta) */
     v.querySelectorAll("[data-tema]").forEach(b=>b.onclick=()=>{
       guardarTema(b.dataset.tema);
